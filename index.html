@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Capim">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone.png">
+<title>Altura do Capim</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{font-family:system-ui,sans-serif;background:#111;color:#fff;padding:calc(8px + env(safe-area-inset-top)) 8px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+button,label.btn{font-size:17px;padding:13px;border:0;border-radius:8px;background:#3b5d3b;color:#fff;text-align:center;flex:1;touch-action:manipulation}
+input,select{font-size:18px;padding:10px;border-radius:8px;border:0;width:100%;min-width:0}
+input[type=file]{display:none}
+.linha{display:flex;gap:8px;align-items:center}
+#media{font-size:44px;font-weight:700;text-align:center}
+#info,#passo,small{text-align:center;line-height:1.5}
+#passo{background:#c9a227;color:#000;padding:8px;border-radius:8px}
+canvas{width:100%;touch-action:manipulation;border-radius:8px}
+ol{display:flex;flex-wrap:wrap;gap:6px;list-style:none}
+ol button{flex:none;font-size:15px;padding:8px 10px;background:#2a3d2a}
+</style>
+</head>
+<body>
+<input id="piquete" placeholder="Nome do piquete">
+<div id="media">— cm</div>
+<div id="info">Nenhum ponto ainda. Faça de 20 a 30 por piquete.</div>
+
+<div class="linha">
+  <input id="digitado" type="number" inputmode="decimal" min="0" max="400" placeholder="Altura lida (cm)">
+  <button id="soma">+ Somar</button>
+</div>
+
+<div class="linha">
+  <label class="btn">📷 Medir pela foto<input id="foto" type="file" accept="image/*" capture="environment"></label>
+  <label class="btn">🖼️ Galeria<input id="galeria" type="file" accept="image/*"></label>
+</div>
+<div id="medidor" hidden>
+  <div class="linha">
+    <span>Marca de baixo (cm)</span><input id="cmA" type="number" inputmode="decimal" value="0">
+    <span>de cima</span><input id="cmB" type="number" inputmode="decimal" value="50">
+  </div>
+  <div id="passo"></div>
+  <canvas id="tela"></canvas>
+  <div class="linha"><button id="refaz">↩ Refazer toques</button><button id="aceita" hidden></button></div>
+</div>
+
+<ol id="lista"></ol>
+<div class="linha"><button id="envia">📤 Enviar resultado</button><button id="salva">💾 Guardar piquete</button></div>
+<button id="novo">Limpar pontos</button>
+<button id="volta" hidden></button>
+<div id="historico"></div>
+<small>Fotografe de lado, reto, na altura do capim. Leia onde fica a maioria das folhas, não o pendão. v1</small>
+<script src="conta.js"></script>
+<script>
+const $ = id => document.getElementById(id), tela = $('tela'), ctx = tela.getContext('2d');
+let dados = {piquete:'', pontos:[]}, historico = [];
+try { dados = JSON.parse(localStorage.getItem('capim')) || dados; historico = JSON.parse(localStorage.getItem('capimHist')) || []; } catch (e) {}
+let img = null, toques = [], resultado = null, apagados = [];
+const um = v => v.toFixed(1).replace('.', ',');
+const dia = () => new Date().toLocaleDateString('pt-BR');
+function guarda(){ localStorage.setItem('capim', JSON.stringify(dados)); localStorage.setItem('capimHist', JSON.stringify(historico)); }
+function mostra(){
+  const r = resumo(dados.pontos);
+  $('media').textContent = r.n ? um(r.media) + ' cm' : '— cm';
+  $('info').textContent = r.n ? `${r.n} ponto(s) · menor ${um(r.min)} · maior ${um(r.max)}` + (r.n < 20 ? ` · faltam ${20-r.n} para 20` : ' · ✅ amostra boa') : 'Nenhum ponto ainda. Faça de 20 a 30 por piquete.';
+  $('piquete').value = dados.piquete;
+  $('lista').replaceChildren(...dados.pontos.map((p,i) => { const li = document.createElement('li'), b = document.createElement('button'); b.textContent = `${um(p)} ✕`; b.onclick = () => { apagados = dados.pontos.slice(); dados.pontos.splice(i,1); atualiza(); }; li.append(b); return li; }));
+  $('volta').hidden = !apagados.length; $('volta').textContent = `↩ Recuperar (${apagados.length} pontos)`;
+  const h = $('historico'); h.textContent = '';
+  historico.slice().reverse().forEach(x => { const p = document.createElement('p'); p.textContent = `${x.data} · ${x.piquete} · ${um(x.media)} cm (${x.n} pontos)`; h.append(p); });
+}
+function atualiza(){ guarda(); mostra(); }
+function soma(v){
+  if (!Number.isFinite(v) || v <= 0 || v > 400) { alert('Altura tem de ser entre 1 e 400 cm.'); return false; }
+  apagados = []; dados.pontos.push(Math.round(v*10)/10); atualiza(); return true;
+}
+$('soma').onclick = () => { if (soma(parseFloat($('digitado').value))) $('digitado').value = ''; };
+$('piquete').oninput = () => { dados.piquete = $('piquete').value; guarda(); };
+function desenha(){
+  ctx.drawImage(img, 0, 0, tela.width, tela.height);
+  const raio = tela.width/60;
+  toques.forEach((t,i) => { ctx.strokeStyle = ['#ffd400','#00e5ff','#ff3030'][i]; ctx.lineWidth = Math.max(2, raio/4); ctx.beginPath(); ctx.moveTo(0,t.y); ctx.lineTo(tela.width,t.y); ctx.stroke(); ctx.beginPath(); ctx.arc(t.x,t.y,raio,0,7); ctx.stroke(); });
+  resultado = toques.length === 3 ? alturaCm(toques[0].y, parseFloat($('cmA').value), toques[1].y, parseFloat($('cmB').value), toques[2].y) : null;
+  $('passo').textContent = toques.length === 0 ? `1º toque: no bastão, na marca de ${$('cmA').value} cm`
+    : toques.length === 1 ? `2º toque: no bastão, na marca de ${$('cmB').value} cm`
+    : toques.length === 2 ? '3º toque: no topo da maioria das folhas'
+    : resultado === null ? '⚠️ Não deu para calcular. Confira as marcas e refaça os toques.' : `Altura: ${um(resultado)} cm`;
+  $('aceita').hidden = resultado === null; if (resultado !== null) $('aceita').textContent = `+ Somar ${um(resultado)}`;
+}
+function carrega(campo){
+  const f = campo.files[0]; campo.value = ''; if (!f) return;
+  const nova = new Image(), url = URL.createObjectURL(f);
+  nova.onload = () => { img = nova; const e = Math.min(1, 1600/Math.max(img.width, img.height)); tela.width = Math.round(img.width*e); tela.height = Math.round(img.height*e); toques = []; $('medidor').hidden = false; desenha(); URL.revokeObjectURL(url); tela.scrollIntoView(); };
+  nova.onerror = () => alert('Não consegui abrir essa foto.');
+  nova.src = url;
+}
+$('foto').onchange = () => carrega($('foto')); $('galeria').onchange = () => carrega($('galeria'));
+tela.onclick = ev => { if (!img || toques.length >= 3) return; const r = tela.getBoundingClientRect(); toques.push({x:(ev.clientX-r.left)*tela.width/r.width, y:(ev.clientY-r.top)*tela.height/r.height}); desenha(); };
+$('cmA').oninput = $('cmB').oninput = () => { if (img) desenha(); };
+$('refaz').onclick = () => { toques = []; desenha(); };
+$('aceita').onclick = () => { if (resultado !== null && soma(resultado)) { $('medidor').hidden = true; img = null; scrollTo(0,0); } };
+$('novo').onclick = () => { if (!dados.pontos.length) return; apagados = dados.pontos; dados.pontos = []; atualiza(); };
+$('volta').onclick = () => { dados.pontos = apagados; apagados = []; atualiza(); };
+function texto(){ const r = resumo(dados.pontos); return `Altura do capim - ${dados.piquete || 'sem nome'} - ${dia()}\nMédia: ${um(r.media)} cm (${r.n} pontos)\nMenor: ${um(r.min)} cm | Maior: ${um(r.max)} cm`; }
+$('envia').onclick = () => {
+  if (!dados.pontos.length) return alert('Ainda não há pontos.');
+  if (navigator.share) navigator.share({text: texto()}).catch(()=>{}); else navigator.clipboard.writeText(texto()).then(() => alert('Resultado copiado.'), () => alert(texto()));
+};
+$('salva').onclick = () => {
+  const r = resumo(dados.pontos);
+  if (!r.n) return alert('Ainda não há pontos.');
+  if (!dados.piquete.trim()) return alert('Escreva o nome do piquete.');
+  historico.push({data:dia(), piquete:dados.piquete.trim(), media:r.media, n:r.n});
+  apagados = []; dados = {piquete:'', pontos:[]}; atualiza();
+};
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+mostra();
+</script>
+</body>
+</html>
