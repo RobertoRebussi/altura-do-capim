@@ -18,6 +18,9 @@ input[type=file]{display:none}
 .linha{display:flex;gap:8px;align-items:center}
 #media{font-size:44px;font-weight:700;text-align:center}
 #info,#passo,small{text-align:center;line-height:1.5}
+#situacao{text-align:center;padding:10px;border-radius:8px;font-weight:700;line-height:1.4}
+summary{font-size:17px;padding:10px;background:#222;border-radius:8px}
+details ol{display:block;list-style:decimal;padding:8px 8px 0 28px;line-height:1.5}
 #passo{background:#c9a227;color:#000;padding:8px;border-radius:8px}
 canvas{width:100%;touch-action:manipulation;border-radius:8px}
 ol{display:flex;flex-wrap:wrap;gap:6px;list-style:none}
@@ -26,7 +29,14 @@ ol button{flex:none;font-size:15px;padding:8px 10px;background:#2a3d2a}
 </head>
 <body>
 <input id="piquete" placeholder="Nome do piquete">
+<select id="capim"></select>
+<div class="linha">
+  <span>Entrada (cm)</span><input id="ent" type="number" inputmode="decimal" min="0" max="400">
+  <span>Saída (cm)</span><input id="sai" type="number" inputmode="decimal" min="0" max="400">
+</div>
+<small id="fonte"></small>
 <div id="media">— cm</div>
+<div id="situacao" hidden></div>
 <div id="info">Nenhum ponto ainda. Faça de 20 a 30 por piquete.</div>
 
 <div class="linha">
@@ -48,18 +58,56 @@ ol button{flex:none;font-size:15px;padding:8px 10px;background:#2a3d2a}
   <div class="linha"><button id="refaz">↩ Refazer toques</button><button id="aceita" hidden></button></div>
 </div>
 
+<details><summary>📋 Como tirar a foto (passo a passo)</summary>
+<ol>
+<li>Use um bastão reto, com faixas pintadas e bem visíveis (ex.: a cada 10 cm, contando do chão).</li>
+<li>Finque em pé, encostado no chão, dentro da touceira que representa o piquete.</li>
+<li>Fique de frente, a uns 2 metros. Agache até o celular ficar na altura do topo das folhas.</li>
+<li>Celular reto, sem inclinar para cima nem para baixo. Sem zoom.</li>
+<li>O bastão tem de aparecer com as duas marcas que você vai tocar. Quanto mais distantes, melhor (ex.: 0 e 100 cm). Se o chão estiver escondido, use 50 e 100.</li>
+<li>Escreva acima os centímetros das duas marcas.</li>
+<li>Toque 1: marca de baixo. Toque 2: marca de cima. Toque 3: topo da maioria das folhas (não o pendão).</li>
+<li>Toque em "+ Somar". Ande e repita em 20 a 30 pontos, em zigue-zague, sem escolher lugar bonito.</li>
+<li>Nos primeiros pontos, compare com a leitura direta no bastão.</li>
+</ol></details>
 <ol id="lista"></ol>
 <div class="linha"><button id="envia">📤 Enviar resultado</button><button id="salva">💾 Guardar piquete</button></div>
 <button id="novo">Limpar pontos</button>
 <button id="volta" hidden></button>
 <div id="historico"></div>
-<small>Fotografe de lado, reto, na altura do capim. Leia onde fica a maioria das folhas, não o pendão. v1</small>
+<small>Fotografe de lado, reto, na altura do capim. Leia onde fica a maioria das folhas, não o pendão. v2</small>
 <script src="conta.js"></script>
 <script>
 const $ = id => document.getElementById(id), tela = $('tela'), ctx = tela.getContext('2d');
 let dados = {piquete:'', pontos:[]}, historico = [];
 try { dados = JSON.parse(localStorage.getItem('capim')) || dados; historico = JSON.parse(localStorage.getItem('capimHist')) || []; } catch (e) {}
 let img = null, toques = [], resultado = null, apagados = [];
+// nome, entrada, saída, origem do número
+const CAPINS = [
+  ['Zuri',70,35,'suas placas'], ['Marandu (braquiarão)',30,15,'suas placas'], ['Quênia',60,30,'suas placas'], ['Miyagui',90,45,'suas placas'],
+  ['Mombaça',85,45,'Embrapa'], ['Tanzânia',70,35,'Embrapa'], ['Massai',55,30,'Embrapa'], ['Tamani',50,25,'Embrapa'],
+  ['Xaraés (MG5)',45,20,'Embrapa'], ['Piatã',35,20,'Embrapa'],
+  ['Paiaguás',35,20,'Embrapa, pasto contínuo'], ['Ipyporã',35,20,'Embrapa, pasto contínuo'], ['Decumbens',30,15,'Embrapa, pasto contínuo'], ['Capim-tupi (humidícola)',20,10,'Embrapa, pasto contínuo'],
+  ['Andropogon',80,60,'⚠️ Embrapa: manejar entre 60 e 80, confira'], ['MG12 Paredão',85,30,'⚠️ sem fonte oficial, confira'], ['Quicuio',25,15,'⚠️ sem fonte oficial, confira'], ['Outro capim','','','digite a entrada e a saída']
+];
+let meus = {}, doPiquete = {};
+try { meus = JSON.parse(localStorage.getItem('capimAlturas')) || {}; doPiquete = JSON.parse(localStorage.getItem('capimPiquetes')) || {}; } catch (e) {}
+$('capim').append(new Option('Escolha o capim', ''), ...CAPINS.map(c => new Option(c[0], c[0])));
+function alturas(){ const c = CAPINS.find(x => x[0] === dados.capim); if (!c) return null; const m = meus[c[0]]; return {ent: m ? m.ent : c[1], sai: m ? m.sai : c[2], fonte: m ? 'alterado por você' : c[3]}; }
+function parecer(media){ const a = alturas(); return a ? situacao(media, parseFloat(a.ent), parseFloat(a.sai)) : null; }
+function mostraCapim(){
+  const a = alturas(), r = resumo(dados.pontos);
+  $('capim').value = a ? dados.capim : '';
+  if (document.activeElement !== $('ent')) $('ent').value = a ? a.ent : '';
+  if (document.activeElement !== $('sai')) $('sai').value = a ? a.sai : '';
+  $('ent').disabled = $('sai').disabled = !a;
+  $('fonte').textContent = a ? 'Origem: ' + a.fonte : '';
+  const p = r.n ? parecer(r.media) : null;
+  $('situacao').hidden = !p;
+  if (p) { $('situacao').textContent = p.texto + (r.n < 20 ? ' (prévia: poucos pontos)' : ''); $('situacao').style.background = p.cor; }
+}
+$('capim').onchange = () => { dados.capim = $('capim').value; atualiza(); };
+$('ent').oninput = $('sai').oninput = () => { if (!alturas()) return; meus[dados.capim] = {ent:$('ent').value, sai:$('sai').value}; localStorage.setItem('capimAlturas', JSON.stringify(meus)); mostraCapim(); };
 const um = v => v.toFixed(1).replace('.', ',');
 const dia = () => new Date().toLocaleDateString('pt-BR');
 function guarda(){ localStorage.setItem('capim', JSON.stringify(dados)); localStorage.setItem('capimHist', JSON.stringify(historico)); }
@@ -68,10 +116,11 @@ function mostra(){
   $('media').textContent = r.n ? um(r.media) + ' cm' : '— cm';
   $('info').textContent = r.n ? `${r.n} ponto(s) · menor ${um(r.min)} · maior ${um(r.max)}` + (r.n < 20 ? ` · faltam ${20-r.n} para 20` : ' · ✅ amostra boa') : 'Nenhum ponto ainda. Faça de 20 a 30 por piquete.';
   $('piquete').value = dados.piquete;
+  mostraCapim();
   $('lista').replaceChildren(...dados.pontos.map((p,i) => { const li = document.createElement('li'), b = document.createElement('button'); b.textContent = `${um(p)} ✕`; b.onclick = () => { apagados = dados.pontos.slice(); dados.pontos.splice(i,1); atualiza(); }; li.append(b); return li; }));
   $('volta').hidden = !apagados.length; $('volta').textContent = `↩ Recuperar (${apagados.length} pontos)`;
   const h = $('historico'); h.textContent = '';
-  historico.slice().reverse().forEach(x => { const p = document.createElement('p'); p.textContent = `${x.data} · ${x.piquete} · ${um(x.media)} cm (${x.n} pontos)`; h.append(p); });
+  historico.slice().reverse().forEach(x => { const p = document.createElement('p'); p.textContent = `${x.data} · ${x.piquete}${x.capim ? ' · ' + x.capim : ''} · ${um(x.media)} cm (${x.n} pontos)`; h.append(p); });
 }
 function atualiza(){ guarda(); mostra(); }
 function soma(v){
@@ -79,7 +128,7 @@ function soma(v){
   apagados = []; dados.pontos.push(Math.round(v*10)/10); atualiza(); return true;
 }
 $('soma').onclick = () => { if (soma(parseFloat($('digitado').value))) $('digitado').value = ''; };
-$('piquete').oninput = () => { dados.piquete = $('piquete').value; guarda(); };
+$('piquete').oninput = () => { dados.piquete = $('piquete').value; const c = doPiquete[dados.piquete.trim().toLowerCase()]; if (c) dados.capim = c; guarda(); mostraCapim(); };
 function desenha(){
   ctx.drawImage(img, 0, 0, tela.width, tela.height);
   const raio = tela.width/60;
@@ -105,7 +154,7 @@ $('refaz').onclick = () => { toques = []; desenha(); };
 $('aceita').onclick = () => { if (resultado !== null && soma(resultado)) { $('medidor').hidden = true; img = null; scrollTo(0,0); } };
 $('novo').onclick = () => { if (!dados.pontos.length) return; apagados = dados.pontos; dados.pontos = []; atualiza(); };
 $('volta').onclick = () => { dados.pontos = apagados; apagados = []; atualiza(); };
-function texto(){ const r = resumo(dados.pontos); return `Altura do capim - ${dados.piquete || 'sem nome'} - ${dia()}\nMédia: ${um(r.media)} cm (${r.n} pontos)\nMenor: ${um(r.min)} cm | Maior: ${um(r.max)} cm`; }
+function texto(){ const r = resumo(dados.pontos), p = parecer(r.media), a = alturas(); return (a ? `Capim: ${dados.capim} (entrada ${a.ent} / saída ${a.sai} cm)\n${p ? p.texto + '\n' : ''}` : '') + `Altura do capim - ${dados.piquete || 'sem nome'} - ${dia()}\nMédia: ${um(r.media)} cm (${r.n} pontos)\nMenor: ${um(r.min)} cm | Maior: ${um(r.max)} cm`; }
 $('envia').onclick = () => {
   if (!dados.pontos.length) return alert('Ainda não há pontos.');
   if (navigator.share) navigator.share({text: texto()}).catch(()=>{}); else navigator.clipboard.writeText(texto()).then(() => alert('Resultado copiado.'), () => alert(texto()));
@@ -114,7 +163,8 @@ $('salva').onclick = () => {
   const r = resumo(dados.pontos);
   if (!r.n) return alert('Ainda não há pontos.');
   if (!dados.piquete.trim()) return alert('Escreva o nome do piquete.');
-  historico.push({data:dia(), piquete:dados.piquete.trim(), media:r.media, n:r.n});
+  historico.push({data:dia(), piquete:dados.piquete.trim(), capim:dados.capim || '', media:r.media, n:r.n});
+  if (dados.capim) { doPiquete[dados.piquete.trim().toLowerCase()] = dados.capim; localStorage.setItem('capimPiquetes', JSON.stringify(doPiquete)); }
   apagados = []; dados = {piquete:'', pontos:[]}; atualiza();
 };
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
