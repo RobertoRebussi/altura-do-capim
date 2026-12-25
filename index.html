@@ -22,7 +22,8 @@ input[type=file]{display:none}
 summary{font-size:17px;padding:10px;background:#222;border-radius:8px}
 details ol{display:block;list-style:decimal;padding:8px 8px 0 28px;line-height:1.5}
 #passo{background:#c9a227;color:#000;padding:8px;border-radius:8px}
-canvas{width:100%;touch-action:manipulation;border-radius:8px}
+canvas{display:block;max-width:100%;max-height:70vh;margin:6px auto;touch-action:manipulation;border-radius:8px}
+#soma{flex:none;white-space:nowrap}
 ol{display:flex;flex-wrap:wrap;gap:6px;list-style:none}
 ol button{flex:none;font-size:15px;padding:8px 10px;background:#2a3d2a}
 </style>
@@ -75,7 +76,7 @@ ol button{flex:none;font-size:15px;padding:8px 10px;background:#2a3d2a}
 <button id="novo">Limpar pontos</button>
 <button id="volta" hidden></button>
 <div id="historico"></div>
-<small>Fotografe de lado, reto, na altura do capim. Leia onde fica a maioria das folhas, não o pendão. v3</small>
+<small>Fotografe de lado, reto, na altura do capim. Leia onde fica a maioria das folhas, não o pendão. v4</small>
 <script src="conta.js"></script>
 <script>
 const $ = id => document.getElementById(id), tela = $('tela'), ctx = tela.getContext('2d');
@@ -143,7 +144,7 @@ function desenha(){
 function carrega(campo){
   const f = campo.files[0]; campo.value = ''; if (!f) return;
   const nova = new Image(), url = URL.createObjectURL(f);
-  nova.onload = () => { img = nova; const e = Math.min(1, 1600/Math.max(img.width, img.height)); tela.width = Math.round(img.width*e); tela.height = Math.round(img.height*e); toques = []; $('medidor').hidden = false; desenha(); URL.revokeObjectURL(url); tela.scrollIntoView(); };
+  nova.onload = () => { img = nova; const e = Math.min(1, 1600/Math.max(img.width, img.height)); tela.width = Math.round(img.width*e); tela.height = Math.round(img.height*e); toques = []; $('medidor').hidden = false; desenha(); URL.revokeObjectURL(url); $('medidor').scrollIntoView(); };
   nova.onerror = () => alert('Não consegui abrir essa foto.');
   nova.src = url;
 }
