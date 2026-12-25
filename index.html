@@ -75,7 +75,7 @@ ol button{flex:none;font-size:15px;padding:8px 10px;background:#2a3d2a}
 <button id="novo">Limpar pontos</button>
 <button id="volta" hidden></button>
 <div id="historico"></div>
-<small>Fotografe de lado, reto, na altura do capim. Leia onde fica a maioria das folhas, não o pendão. v2</small>
+<small>Fotografe de lado, reto, na altura do capim. Leia onde fica a maioria das folhas, não o pendão. v3</small>
 <script src="conta.js"></script>
 <script>
 const $ = id => document.getElementById(id), tela = $('tela'), ctx = tela.getContext('2d');
@@ -88,7 +88,7 @@ const CAPINS = [
   ['Mombaça',85,45,'Embrapa'], ['Tanzânia',70,35,'Embrapa'], ['Massai',55,30,'Embrapa'], ['Tamani',50,25,'Embrapa'],
   ['Xaraés (MG5)',45,20,'Embrapa'], ['Piatã',35,20,'Embrapa'],
   ['Paiaguás',35,20,'Embrapa, pasto contínuo'], ['Ipyporã',35,20,'Embrapa, pasto contínuo'], ['Decumbens',30,15,'Embrapa, pasto contínuo'], ['Capim-tupi (humidícola)',20,10,'Embrapa, pasto contínuo'],
-  ['Andropogon',80,60,'⚠️ Embrapa: manejar entre 60 e 80, confira'], ['MG12 Paredão',85,30,'⚠️ sem fonte oficial, confira'], ['Quicuio',25,15,'⚠️ sem fonte oficial, confira'], ['Outro capim','','','digite a entrada e a saída']
+  ['Andropogon',80,60,'⚠️ Embrapa: manejar entre 60 e 80, confira'], ['MG12 Paredão',90,45,'igual ao Miyagui, definido na fazenda'], ['Quicuio',30,15,'igual ao Marandu, definido na fazenda'], ['Outro capim','','','digite a entrada e a saída']
 ];
 let meus = {}, doPiquete = {};
 try { meus = JSON.parse(localStorage.getItem('capimAlturas')) || {}; doPiquete = JSON.parse(localStorage.getItem('capimPiquetes')) || {}; } catch (e) {}
